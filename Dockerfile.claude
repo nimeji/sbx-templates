@@ -30,8 +30,16 @@ RUN hook=/usr/local/bin/sbx-claude-hook; \
     fi
  
 USER agent
- 
+
 RUN npm install -g "backlog.md@${BACKLOG_VERSION}" \
-    && backlog --version \
+    && backlog --version
+
+# This file changes with each release, which invalidates the cache for the step below
+ADD https://registry.npmjs.org/@anthropic-ai/claude-code/latest /tmp/claude-code-latest.json
+
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+RUN curl -fsSL https://claude.ai/install.sh | bash -s latest \
+    && hash -r \
+    && command -v claude \
     && claude --version
  
