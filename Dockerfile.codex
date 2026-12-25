@@ -63,23 +63,22 @@ RUN set -e; \
     ln -sf /opt/blender/blender /usr/local/bin/blender; \
     rm -f "$file" blender.sha256 all.sha256
 
-# Turn off ChatGPT apps (connectors) and plugins inside the sandbox
-RUN mkdir -p /etc/codex \
-    && printf '%s\n' \
-        '[features]' \
-        'apps = false' \
-        'plugins = false' \
-        > /etc/codex/config.toml
-
 USER agent
 
 # Fail the build here if Blender doesn't start
 RUN blender -b --python-exit-code 1 --python-expr \
     "import numpy, bpy; print('Blender', bpy.app.version_string, 'OK')"
 
-# Docker no longer rebuilds this base image, so install a current Codex here
-RUN npm install -g \
+# Install a newer Codex than the one in the base image. The base image can also
+# hold an older copy in ~/.local/bin, which comes first on PATH and would win, so
+# point that at the new one. The build fails if "codex" is still another version.
+RUN set -e; \
+    npm install -g \
         "@openai/codex@${CODEX_VERSION}" \
-        "backlog.md@${BACKLOG_VERSION}" \
-    && backlog --version \
-    && codex --version
+        "backlog.md@${BACKLOG_VERSION}"; \
+    new="$(npm prefix -g)/bin/codex"; \
+    mkdir -p "$HOME/.local/bin"; \
+    ln -sfn "$new" "$HOME/.local/bin/codex"; \
+    echo "Using $(command -v codex): $(codex --version)"; \
+    test "$(codex --version)" = "$("$new" --version)"; \
+    backlog --version
