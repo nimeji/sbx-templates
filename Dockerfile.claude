@@ -1,0 +1,37 @@
+FROM docker/sandbox-templates:claude-code-docker
+ 
+ARG BACKLOG_VERSION=2.0.6
+ 
+USER root
+ 
+# Add your own apt packages to this list
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        jq \
+        ripgrep \
+    && rm -rf /var/lib/apt/lists/*
+ 
+# Turn off claude.ai connectors, plugins and skills inside the sandbox
+RUN mkdir -p /etc/claude-code \
+    && printf '%s\n' \
+        '{' \
+        '  "disableClaudeAiConnectors": true,' \
+        '  "syncClaudeAiPlugins": false,' \
+        '  "syncClaudeAiSkills": false' \
+        '}' \
+        > /etc/claude-code/managed-settings.json
+ 
+# Do-nothing stand-in for a helper this base image lacks. Remove once fixed:
+# https://github.com/docker/sbx-releases/issues/1012
+RUN hook=/usr/local/bin/sbx-claude-hook; \
+    if [ ! -e "$hook" ]; then \
+        printf '%s\n' '#!/bin/sh' 'cat >/dev/null' 'exit 0' > "$hook" \
+        && chmod 755 "$hook"; \
+    fi
+ 
+USER agent
+ 
+RUN npm install -g "backlog.md@${BACKLOG_VERSION}" \
+    && backlog --version \
+    && claude --version
+ 
